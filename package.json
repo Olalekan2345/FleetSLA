@@ -27,7 +27,8 @@
     "contract:test:integration": "node scripts/run-python.mjs -m gltest tests/integration -v -s -m slow --network studionet",
     "contract:build": "node scripts/run-python.mjs scripts/build_contract.py",
     "contract:build:check": "node scripts/run-python.mjs scripts/build_contract.py --check",
-    "contract:test:build": "node scripts/run-python.mjs -c \"import os,sys,pytest; os.environ['FLEETSLA_CONTRACT']='build'; sys.exit(pytest.main(['tests/direct','-q']))\""
+    "contract:test:build": "node scripts/run-python.mjs -c \"import os,sys,pytest; os.environ['FLEETSLA_CONTRACT']='build'; sys.exit(pytest.main(['tests/direct','-q']))\"",
+    "vercel-build": "node scripts/vercel-build.mjs"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

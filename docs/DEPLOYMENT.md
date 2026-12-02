@@ -129,6 +129,19 @@ FleetSLA is one Next.js application (UI + API). Any Node host works
 * Run more than one app instance only after replacing the in-memory rate limiter
   with a shared store.
 
+### Vercel
+
+The production deployment is a Vercel project connected to the GitHub repository
+(pushes to `main` deploy to production). Vercel runs `npm run vercel-build`
+(`scripts/vercel-build.mjs`): production builds apply pending migrations with
+`prisma migrate deploy` over `DATABASE_URL_UNPOOLED`, then build. The database is a
+Neon Postgres from the Vercel Marketplace, which sets `DATABASE_URL` (pooled, used
+by the app) and `DATABASE_URL_UNPOOLED` (direct, used by migrations).
+
+Serverless limits: evidence uploads need `EVIDENCE_STORAGE=s3` (the local
+filesystem is refused on Vercel), and the `chain:sync` worker does not run there —
+transactions are still confirmed while a user's page polls `/api/tx/<hash>`.
+
 ## 5. Database deployment
 
 Use a managed PostgreSQL (15+). Apply migrations on each release:
