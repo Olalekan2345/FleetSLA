@@ -127,6 +127,9 @@ export function getStorage(): StorageAdapter {
       forcePathStyle: (process.env.S3_FORCE_PATH_STYLE ?? "true") === "true",
     });
   } else {
+    // Serverless hosts (Vercel) have a read-only, non-persistent filesystem: refuse
+    // rather than accept evidence that would silently disappear.
+    if (process.env.VERCEL) throw new Error("Evidence storage is not configured: set EVIDENCE_STORAGE=s3 and the S3_* variables on this host");
     cached = new LocalFsStorage(path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.EVIDENCE_LOCAL_DIR || ".data/evidence"));
   }
   return cached;
@@ -137,6 +140,9 @@ export function storageStatus(): { provider: string; configured: boolean; detail
   if (kind === "s3") {
     const ok = !!(process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
     return { provider: "S3-compatible", configured: ok, detail: ok ? `Bucket ${process.env.S3_BUCKET}` : "Missing S3 credentials" };
+  }
+  if (process.env.VERCEL) {
+    return { provider: "Not configured", configured: false, detail: "This host has no persistent disk; set EVIDENCE_STORAGE=s3 and the S3_* variables" };
   }
   return { provider: "Local filesystem (development)", configured: true, detail: process.env.EVIDENCE_LOCAL_DIR || ".data/evidence" };
 }
