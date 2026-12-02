@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_integration:
+        description: "Also run full-consensus integration tests against studionet (slow, uses the hosted network)"
+        type: boolean
+        default: false
+
+# This workflow never deploys contracts. Deployment is a manual, documented
+# step (docs/DEPLOYMENT.md) performed by a maintainer with their own key.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GENVM_VERSION: v0.6.0-rc14
+
+jobs:
+  web:
+    name: Frontend & backend (lint, types, unit tests, build)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fleetsla
+          POSTGRES_PASSWORD: fleetsla
+          POSTGRES_DB: fleetsla_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fleetsla" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://fleetsla:fleetsla@localhost:5432/fleetsla_test
+      TEST_DATABASE_URL: postgresql://fleetsla:fleetsla@localhost:5432/fleetsla_test
+      SESSION_SECRET: ${{ secrets.CI_SESSION_SECRET || 'Y2ktb25seS1zZXNzaW9uLXNlY3JldC0zMi1ieXRlcyEhIQ==' }}
+      APP_ENCRYPTION_KEY: ${{ secrets.CI_ENCRYPTION_KEY || 'Y2ktb25seS1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcyEhIQ==' }}
+      GENLAYER_NETWORK: studionet
+      NEXT_PUBLIC_GENLAYER_NETWORK: studionet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Lint
+        run: npm run lint
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Unit + tenant isolation tests
+        run: npm test
+      - name: Verify migrations insert no data
+        run: "! grep -iE '^\\s*INSERT' prisma/migrations/*/migration.sql"
+      - name: Build
+        run: npm run build
+
+  contract:
+    name: Intelligent Contract (genvm-lint, direct-mode tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/gltest-direct
+            ~/.cache/genvm-linter
+          key: genvm-${{ env.GENVM_VERSION }}
+      - run: python -m venv .venv && .venv/bin/pip install --pre -r requirements.txt
+      - name: Deploy artifact is up to date with the source
+        run: .venv/bin/python scripts/build_contract.py --check
+      - name: Deploy artifact fits Testnet Bradbury's deploy size limit (~38.5 KB measured)
+        run: test "$(wc -c < contracts/build/fleet_sla.deploy.py)" -le 37500
+      - name: genvm-lint (source and deploy artifact)
+        run: |
+          node scripts/contract-lint.mjs contracts/fleet_sla.py
+          node scripts/contract-lint.mjs contracts/build/fleet_sla.deploy.py
+      - name: Direct-mode contract tests (LLM and web mocked) — source
+        run: .venv/bin/python -m pytest tests/direct -q
+      - name: Direct-mode contract tests — deploy artifact
+        run: FLEETSLA_CONTRACT=build .venv/bin/python -m pytest tests/direct -q
+
+  integration:
+    name: Full consensus on studionet (manual only)
+    if: github.event_name == 'workflow_dispatch' && inputs.run_integration
+    needs: [contract]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m venv .venv && .venv/bin/pip install --pre -r requirements.txt
+      - name: gltest (deploys a throwaway test contract on studionet; not a production deployment)
+        run: .venv/bin/gltest tests/integration -v -s -m slow --network studionet

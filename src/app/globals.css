@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-navy-950: #060f1f;
+  --color-navy-900: #0b1a31;
+  --color-navy-800: #112746;
+  --color-navy-700: #1a3a63;
+  --color-navy-600: #26507f;
+  --color-navy-100: #e3eaf4;
+  --color-navy-50: #f2f5fa;
+
+  --color-ok-50: #ecfdf3;
+  --color-ok-600: #15803d;
+  --color-ok-700: #166534;
+  --color-warn-50: #fffbeb;
+  --color-warn-600: #b45309;
+  --color-warn-700: #92400e;
+  --color-bad-50: #fef2f2;
+  --color-bad-600: #b91c1c;
+  --color-bad-700: #991b1b;
+  --color-info-50: #eff6ff;
+  --color-info-600: #1d4ed8;
+  --color-info-700: #1e40af;
+
+  /* FleetSLA brand palette (landing page + logo) */
+  --color-fs-navy: #081a33;
+  --color-fs-navy2: #102a43;
+  --color-fs-blue: #1677ff;
+  --color-fs-sky: #39a9ff;
+  --color-fs-green: #24a148;
+  --color-fs-soft: #f5f7fa;
+  --color-fs-ink: #102033;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+    font-feature-settings: "cv11", "ss01", "tnum";
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-navy-600;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────────────────── Landing page motion ─────────────────────────
+   Everything here is decorative. With prefers-reduced-motion: reduce, the
+   content renders in its final state and nothing moves. */
+html:has(.landing) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+@keyframes fs-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes fs-draw {
+  from { stroke-dashoffset: var(--fs-len, 1200); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fs-dash {
+  to { stroke-dashoffset: -48; }
+}
+@keyframes fs-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fs-pulse {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes fs-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fs-float { animation: fs-float 7s ease-in-out infinite; }
+  .fs-float-slow { animation: fs-float 9s ease-in-out infinite; animation-delay: -3s; }
+  .fs-draw { stroke-dasharray: var(--fs-len, 1200); animation: fs-draw 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.3s both; }
+  .fs-dash { animation: fs-dash 2.2s linear infinite; }
+  .fs-rise { animation: fs-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .fs-pulse { transform-box: fill-box; transform-origin: center; animation: fs-pulse 2.4s ease-out infinite; }
+  .fs-idle { animation: fs-idle 1.6s ease-in-out infinite; }
+
+  /* Section entrances: hidden only once the observer is running (html.fs-js). */
+  .fs-js [data-reveal]:not([data-shown]) { opacity: 0; transform: translateY(18px); }
+  .fs-js [data-reveal] { transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+  .fs-js [data-reveal][data-delay="1"] { transition-delay: 0.08s; }
+  .fs-js [data-reveal][data-delay="2"] { transition-delay: 0.16s; }
+  .fs-js [data-reveal][data-delay="3"] { transition-delay: 0.24s; }
+}

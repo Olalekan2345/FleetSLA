@@ -1,0 +1,14 @@
+networks:
+  default: localnet
+  localnet:
+    # Local GenLayer Studio (`genlayer up`) or GLSim
+  studionet: {}
+    # studio.genlayer.com: no funding needed, but every deploy/write must carry fees
+  # To run against Testnet Bradbury add (requires funded keys in .env — see docs/TESTING.md):
+  # testnet_bradbury:
+  #   accounts:
+  #     - "${ACCOUNT_PRIVATE_KEY_1}"
+  #     - "${ACCOUNT_PRIVATE_KEY_2}"
+
+paths:
+  contracts: contracts/

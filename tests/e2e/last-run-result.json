@@ -1,0 +1,79 @@
+{
+  "network": "https://studio.genlayer.com/api",
+  "startedAt": "2026-12-01T10:12:13.812Z",
+  "shipperWallet": "0xF7f417A1C12349A332c5E8Cc5e20cE1b723FA687",
+  "carrierWallet": "0xbAEC6C87B96b91271c3533f11C1f880DbC228b29",
+  "slaId": "sla-57fafb9c6a884619ba83",
+  "shipmentId": "shp-755b5780ed954f438ac7",
+  "adjudicationUrl": "http://localhost:3100/adjudications/cmx4jl72o000z9gt3u1zybz3h",
+  "decisionText": "ADJUDICATIONS\nRoute deviations justified\n\nShipment E2E-LOAD-001 · SLA E2E lane — cold chain with route judgment\n\nDecided\nSLA clause\n\nAgreed by both parties; the authoritative text validators evaluated\n\nRoute deviations from the approved corridor are permitted only when required by an emergency, a road closure, a law-enforcement instruction, or an approved safety intervention.\n\nQuestion adjudicated: Under the clause \"Route deviations justified\", did shipment E2E-LOAD-001 comply?\n\nDecision\nBreach\nReason: Unjustified deviation\nLeader-reported confidence 93% (informational, not part of consensus)\n\nThe GPS trace shows the vehicle left the approved corridor at km 112, travelled 46 km to a residential address and parked there for 3 h 10 min. The dispatch log records no road closures or incidents. The carrier admits the stop was for personal reasons, with no emergency and no dispatch notification. No approval event, law-enforcement instruction or safety intervention was submitted, so no excuse permitted by the clause is established.\n\nValidators independently re-ran this evaluation and accepted the leader's decision only where the outcome matched exactly, the reason was equivalent, and the cited evidence materially overlapped.\n\nEvidence submitted\n\nThe evidence registered on-chain when adjudication was requested. Highlighted rows were cited by the decision.\n\nEVIDENCE\tSUMMARY (AS SEEN BY VALIDATORS)\tHASH\n\nTemperature readings\nev-temperatur-572711f27020\t4 temperature readings from 2026-12-01T10:13:14.639Z to 2026-12-01T10:13:59.639Z; min 4.20 C, max 4.54 C.\t572711f27020af52…\n\nCarrier statement\nev-carriersta-64d4732ec372\nCited\n\tDriver left the approved corridor at km 112 to stop at a residential address for personal reasons. No emergency occurred and dispatch was not informed.\t64d4732ec3720803…\n\nRoute trace\nev-routetrace-56f5ed71e143\nCited\n\tGPS trace export: vehicle left the approved corridor at km 112, travelled 46 km to a residential address, parked 3 h 10 min, then rejoined the corridor. Dispatch log shows no road closures or incidents on the corridor during the trip.\t56f5ed71e143ce54…\nGenLayer transaction\nNETWORK\nGenLayer Studio Network\nCONTRACT\n0x053D37aBde63c45BD801f452ceD7F5ea8Cb92D2f\nTRANSACTION HASH\n0x2b4b5f4e769b6c53fcb9e835c1ab1298c77a14c55f8ba6665eba77db1c882402\nCONSENSUS STATUS\nACCEPTED\nEXECUTION RESULT\nFINISHED_WITH_RETURN\nDECIDED\n01 Dec 2026, 10:17 UTC\nREQUESTED\n01 Dec 2026, 10:16 UTC\n\nFleetSLA does not display individual validator identities or votes; consult the network explorer for protocol-level details.\n\nAppeal\n\nIf you believe validators erred, GenLayer's Optimistic Democracy lets either party appeal during the appeal window. A larger committee re-evaluates; FleetSLA has no separate appeal process and no administrator can override the decision.\n\nAppeal decision (GenLayer protocol)",
+  "transactions": [
+    {
+      "action": "Propose to carrier",
+      "hash": "0xa574c962e3e2371979416dadb98ab230a3f2b714f2f628149b07920cb2572f91",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Accept these terms",
+      "hash": "0xf6d50bc15a8976feab176f5f7b3eec95efd13984e0edb77ff74d8e5f64b81c32",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Record shipment on GenLayer",
+      "hash": "0xec586c925f3be1f8ed603f8a46a7fa31b87526ef49ebecfe1682b5e013b5ab29",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Start trip",
+      "hash": "0x70738a79a59d3a8430aa177e1fc761c655eb6775ede02f8538b835d4696dd3f9",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Register on GenLayer",
+      "hash": "0x7786f427bcc0b8228f8b9829133ba52d36a49efaa73d445104ba15355d6a5e7f",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Register on GenLayer",
+      "hash": "0x45d1d0e17538d739422d72091fd865d726a570fbb300793b67bd99ad977e2561",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Register on GenLayer",
+      "hash": "0xa26665585b913a404c2b0fcdcb1d984ed3046f00c1e3ec0f40d66779925a2a17",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Submit delivery",
+      "hash": "0xc8ac16285964784d76035bdaad6ac9a5619bb614e803bce4f53f128d3e17f39a",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Seal my evidence",
+      "hash": "0xf463bc4a334d4eba1dfd9783df1e69f4306e1e63873d055e4d9f9c95aee9a18e",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Seal my evidence",
+      "hash": "0x53ab92e97510f76187a9e56d87c3b974c8aaefcd8a2051a0794c97bbd1af13d7",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Record measurement",
+      "hash": "0x889b949d4d077dc0649a8113c6a93101cab1a82bb2fe47097ccb0f7385b90467",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Request adjudication",
+      "hash": "0x2b4b5f4e769b6c53fcb9e835c1ab1298c77a14c55f8ba6665eba77db1c882402",
+      "phase": "execution_succeeded"
+    },
+    {
+      "action": "Finalize SLA result",
+      "hash": "0x07e3fd93d27d546aa936575a6acae6e847053eb5c61986d2cdff3d2128335a0d",
+      "phase": "execution_succeeded"
+    }
+  ],
+  "finishedAt": "2026-12-01T10:17:57.068Z",
+  "ok": true
+}

@@ -1,0 +1,39 @@
+{
+  "network": "studionet",
+  "networkName": "GenLayer Studio Network (hosted)",
+  "rpcUrl": "https://studio.genlayer.com/api",
+  "chainId": 61999,
+  "contract": "FleetSLARegistry",
+  "contractSource": "contracts/fleet_sla.py",
+  "deployedArtifact": "contracts/build/fleet_sla.deploy.py",
+  "sourceSha256": "640798b848e7ef42e731d8cc431f93d19010bbf7ec2da52fb540937fc758baeb",
+  "contractAddress": "0xdf2a468e40996976f6d513CEa2c3F51c23bF6B0e",
+  "deploymentTransaction": "0x97655afffb8e9ec7d84bb6873b4ad561e677f4d7e8189f332e1ecd2bf054d457",
+  "deploymentTimestamp": "2026-12-01T13:56:53.419574+00:00",
+  "deployer": "0x4e8a01be9823bf6e78d78ce8c5b9447c51df899c",
+  "consensusStatus": "ACCEPTED",
+  "executionResult": "FINISHED_WITH_RETURN",
+  "postDeployCheck": "get_counts() returned { slas: 0, shipments: 0 }",
+  "runner": {
+    "header": "# v0.4.0",
+    "dependency": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0",
+    "genvmRelease": "genvm-manager v0.6.0-rc14 (executor v0.4)"
+  },
+  "sdkVersions": {
+    "genlayerCli": "0.40.3",
+    "genlayerJs": "2.2.0",
+    "genlayerPy": "0.19.2",
+    "genlayerTest": "0.30.2",
+    "genvmLinter": "0.11.1rc2"
+  },
+  "notes": "Same deploy artifact as deployments/testnet-bradbury.json. Values copied from `genlayer deploy` output.",
+  "previousDeployments": [
+    {
+      "contractAddress": "0x053D37aBde63c45BD801f452ceD7F5ea8Cb92D2f",
+      "deploymentTransaction": "0x22cab8f6281ec2f4e71bfc03aa0e5cbc393a4728f75e7bd46a57299328689c26",
+      "deploymentTimestamp": "2026-11-30T13:46:22.979748+00:00",
+      "executionResult": "FINISHED_WITH_RETURN",
+      "notes": "Initial 54.6 KB single-file source (before the size-reduced build). Superseded; used by the first E2E runs."
+    }
+  ]
+}

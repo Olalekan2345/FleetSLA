@@ -1,0 +1,559 @@
+// FleetSLA operational database (PostgreSQL).
+//
+// GenLayer is authoritative for SLA acceptance, evidence references,
+// adjudications and final outcomes. Columns prefixed `chain` are a cache of
+// contract state and are always overwritten by the chain sync service.
+//
+// IMPORTANT: no migration in prisma/migrations inserts data. The production
+// database starts empty.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ----------------------------------------------------------------- identity
+model User {
+  id            String       @id @default(cuid())
+  walletAddress String       @unique // lowercase 0x address
+  displayName   String?
+  email         String?
+  createdAt     DateTime     @default(now())
+  lastLoginAt   DateTime?
+  memberships   Membership[]
+}
+
+model AuthNonce {
+  nonce         String    @id
+  walletAddress String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([walletAddress])
+}
+
+enum OrganizationKind {
+  SHIPPER
+  CARRIER
+  SHIPPER_AND_CARRIER
+}
+
+enum MemberRole {
+  ADMIN
+  OPERATIONS_MANAGER
+  FLEET_OPERATOR
+  REVIEWER
+}
+
+model Organization {
+  id                String           @id @default(cuid())
+  name              String
+  kind              OrganizationKind
+  createdAt         DateTime         @default(now())
+  onboardingDoneAt  DateTime?
+  storageProvider   String           @default("local") // local | s3
+  storageConfigured Boolean          @default(false)
+  memberships       Membership[]
+  vehicles          Vehicle[]
+  drivers           Driver[]
+  integrations      Integration[]
+}
+
+model Membership {
+  id        String       @id @default(cuid())
+  userId    String
+  orgId     String
+  role      MemberRole
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@index([orgId])
+}
+
+// ---------------------------------------------------------------- fleet
+model Vehicle {
+  id           String       @id @default(cuid())
+  orgId        String
+  registration String
+  label        String?
+  vehicleType  String?
+  createdAt    DateTime     @default(now())
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  shipments    Shipment[]
+
+  @@unique([orgId, registration])
+}
+
+model Driver {
+  id        String       @id @default(cuid())
+  orgId     String
+  name      String // PRIVATE_OFFCHAIN — never sent to GenLayer
+  reference String?
+  createdAt DateTime     @default(now())
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  shipments Shipment[]
+}
+
+// ---------------------------------------------------------------- SLAs
+enum SlaStatus {
+  DRAFT
+  PROPOSED // proposed on-chain, awaiting carrier acceptance
+  ACTIVE
+  CANCELLED
+}
+
+model Sla {
+  id                  String         @id // also the on-chain sla_id
+  name                String
+  description         String?
+  shipperOrgId        String
+  carrierOrgId        String?
+  shipperWallet       String
+  carrierWallet       String
+  status              SlaStatus      @default(DRAFT)
+  effectiveFrom       DateTime?
+  effectiveTo         DateTime?
+  cargoRequirements   String?
+  origin              String?
+  destination         String?
+  destinationLat      Float?
+  destinationLng      Float?
+  destinationRadiusM  Int?
+  approvedRoute       Json? // [{lat,lng}] corridor waypoints
+  corridorWidthM      Int?
+  deliveryWindowStart DateTime?
+  deliveryWindowEnd   DateTime?
+  evidenceWindowHours Int            @default(24)
+  disputeWindowHours  Int            @default(72)
+  breachSeverities    String[]       @default(["CRITICAL"])
+  insufficientPolicy  String         @default("INSUFFICIENT_EVIDENCE")
+  notes               String?
+  termsJson           Json?
+  termsHash           String?
+  createdById         String
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  // chain cache
+  chainNetwork        String?
+  chainContract       String?
+  chainCreateTx       String?
+  chainAcceptTx       String?
+  chainStatus         String?
+  chainSyncedAt       DateTime?
+  conditions          SlaCondition[]
+  shipments           Shipment[]
+
+  @@index([shipperOrgId])
+  @@index([carrierOrgId])
+  @@index([carrierWallet])
+}
+
+enum ConditionType {
+  DETERMINISTIC
+  JUDGMENT
+}
+
+model SlaCondition {
+  id                   String        @id @default(cuid())
+  slaId                String
+  conditionKey         String // on-chain condition_id
+  position             Int
+  title                String
+  description          String?
+  conditionType        ConditionType
+  evidenceRequirements String[]
+  evaluationMethod     String // CONTRACT_RULE | GENLAYER_ADJUDICATION
+  severity             String
+  consequence          String
+  consequenceAmount    String?
+  consequenceCurrency  String?
+  metric               String?
+  operator             String?
+  thresholdA           String?
+  thresholdB           String?
+  displayUnit          String?
+  maxGapMinutes        Int?
+  clause               String?
+  allowedDomains       String[]
+  clauseApprovedAt     DateTime?
+  clauseApprovedById   String?
+  sla                  Sla           @relation(fields: [slaId], references: [id], onDelete: Cascade)
+  evaluations          ConditionEvaluation[]
+  adjudications        Adjudication[]
+
+  @@unique([slaId, conditionKey])
+}
+
+// ----------------------------------------------------------- shipments
+enum ShipmentStatus {
+  DRAFT
+  CREATED
+  IN_TRANSIT
+  DELIVERED
+  EVIDENCE_LOCKED
+  FINALIZED
+  DISPUTED
+  RESOLVED
+}
+
+model Shipment {
+  id                String         @id // also the on-chain shipment_id
+  slaId             String
+  reference         String?
+  origin            String?
+  destination       String?
+  scheduledPickup   DateTime?
+  scheduledDelivery DateTime?
+  vehicleId         String?
+  driverId          String?
+  cargoDescription  String?
+  manifestJson      Json?
+  manifestHash      String?
+  status            ShipmentStatus @default(DRAFT)
+  startedAt         DateTime?
+  deliveredAt       DateTime?
+  lockedAt          DateTime?
+  finalizedAt       DateTime?
+  finalOutcome      String?
+  consequences      Json?
+  createdById       String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  // chain cache
+  chainStatus       String?
+  chainSyncedAt     DateTime?
+  sla               Sla            @relation(fields: [slaId], references: [id], onDelete: Restrict)
+  vehicle           Vehicle?       @relation(fields: [vehicleId], references: [id])
+  driver            Driver?        @relation(fields: [driverId], references: [id])
+  evidence          Evidence[]
+  telemetry         TelemetryReading[]
+  evaluations       ConditionEvaluation[]
+  adjudications     Adjudication[]
+  disputes          Dispute[]
+  settlements       Settlement[]
+
+  @@index([slaId])
+}
+
+// ------------------------------------------------------------ evidence
+enum EvidenceType {
+  GPS_POINT
+  ROUTE_TRACE
+  TEMPERATURE_READING
+  DELIVERY_TIMESTAMP
+  PICKUP_TIMESTAMP
+  EPOD
+  PHOTO
+  DOCUMENT
+  SEAL_EVENT
+  DRIVER_EVENT
+  VEHICLE_EVENT
+  EXCEPTION_EVENT
+  APPROVAL_EVENT
+  TELEMETRY_SUMMARY
+  WEB_SOURCE
+  CARRIER_STATEMENT
+}
+
+enum DataClassification {
+  PUBLIC
+  HASH_ONLY
+  PRIVATE_OFFCHAIN
+}
+
+enum VerificationState {
+  RECEIVED
+  HASH_VERIFIED
+  REGISTERED_ON_CHAIN
+  REJECTED
+}
+
+model Evidence {
+  id                String             @id @default(cuid())
+  shipmentId        String
+  evidenceKey       String // on-chain evidence_id
+  type              EvidenceType
+  source            String // provider id: manual_upload | csv_import | rest_telemetry | webhook | web_source
+  sourceReference   String?
+  capturedAt        DateTime?
+  receivedAt        DateTime           @default(now())
+  contentHash       String
+  mimeType          String?
+  sizeBytes         Int?
+  metadata          Json?
+  verificationState VerificationState  @default(RECEIVED)
+  classification    DataClassification @default(HASH_ONLY)
+  submitterUserId   String
+  submitterWallet   String
+  storageReference  String?
+  publicUri         String?
+  summary           String             @default("")
+  chainTxHash       String?
+  registeredAt      DateTime?
+  createdAt         DateTime           @default(now())
+  shipment          Shipment           @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+  readings          TelemetryReading[]
+
+  @@unique([shipmentId, evidenceKey])
+  @@unique([shipmentId, contentHash])
+}
+
+model TelemetryReading {
+  id          String    @id @default(cuid())
+  shipmentId  String
+  evidenceId  String
+  kind        String // TEMPERATURE | GPS
+  recordedAt  DateTime
+  temperature Float?
+  lat         Float?
+  lng         Float?
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  evidence    Evidence  @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, kind, recordedAt])
+}
+
+// ------------------------------------------------------- evaluation
+enum EvaluationStatus {
+  NOT_EVALUATED
+  PASS
+  FAIL
+  PENDING_ADJUDICATION
+  INSUFFICIENT_EVIDENCE
+}
+
+model ConditionEvaluation {
+  id            String           @id @default(cuid())
+  shipmentId    String
+  conditionId   String
+  status        EvaluationStatus @default(NOT_EVALUATED)
+  method        String // DETERMINISTIC | GENLAYER
+  observedLow   String?
+  observedHigh  String?
+  sampleCount   Int?
+  inputHash     String?
+  inputDetail   Json?
+  reasonCode    String?
+  summary       String?
+  evidenceUsed  String[]
+  confidenceBp  Int?
+  webFacts      Json?
+  evaluatedAt   DateTime?
+  chainTxHash   String?
+  source        String           @default("CHAIN") // CHAIN only — previews are never stored here
+  updatedAt     DateTime         @updatedAt
+  shipment      Shipment         @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  condition     SlaCondition     @relation(fields: [conditionId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, conditionId])
+}
+
+enum AdjudicationStatus {
+  REQUESTED
+  CONSENSUS_PENDING
+  DECIDED
+  FINALIZED
+  FAILED
+  UNDETERMINED
+}
+
+model Adjudication {
+  id               String             @id @default(cuid())
+  shipmentId       String
+  conditionId      String
+  question         String
+  clause           String
+  evidenceSnapshot Json // evidence ids + hashes submitted
+  status           AdjudicationStatus @default(REQUESTED)
+  network          String
+  txHash           String?            @unique
+  outcome          String?
+  reasonCode       String?
+  summary          String?
+  evidenceUsed     String[]
+  confidenceBp     Int?
+  webFacts         Json?
+  consensusStatus  String?
+  executionResult  String?
+  decidedAt        DateTime?
+  appealTxHash     String?
+  appealStatus     String?
+  requestedById    String
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  shipment         Shipment           @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  condition        SlaCondition       @relation(fields: [conditionId], references: [id], onDelete: Cascade)
+}
+
+model Dispute {
+  id                String    @id @default(cuid())
+  shipmentId        String
+  openedById        String
+  openedByWallet    String
+  statement         String // PRIVATE_OFFCHAIN — only its hash goes on-chain
+  statementHash     String
+  references        Json?
+  status            String    @default("DRAFT") // DRAFT | OPEN_ON_CHAIN | RESOLVED
+  txHash            String?
+  resolutionOutcome String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  shipment          Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+}
+
+// -------------------------------------------------------- settlement
+enum SettlementStatus {
+  NOT_CONFIGURED
+  PENDING
+  READY
+  SETTLED
+  FAILED
+}
+
+model Settlement {
+  id          String           @id @default(cuid())
+  shipmentId  String
+  conditionId String?
+  consequence String
+  adapter     String           @default("none")
+  status      SettlementStatus @default(NOT_CONFIGURED)
+  amount      String?
+  asset       String?
+  network     String?
+  txHash      String?
+  settledAt   DateTime?
+  error       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  shipment    Shipment         @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+}
+
+// ------------------------------------------------------ chain sync
+enum ChainTxStatus {
+  SUBMITTED
+  PROCESSING
+  CONSENSUS_PENDING
+  ACCEPTED
+  FINALIZED
+  UNDETERMINED
+  CANCELED
+  NOT_FOUND
+}
+
+enum ExecutionOutcome {
+  UNKNOWN
+  SUCCEEDED
+  FAILED
+}
+
+model ChainTransaction {
+  hash             String           @id
+  network          String
+  contractAddress  String
+  method           String
+  args             Json
+  entityType       String
+  entityId         String
+  orgId            String
+  submittedById    String
+  submittedWallet  String
+  status           ChainTxStatus    @default(SUBMITTED)
+  statusName       String?
+  executionResult  ExecutionOutcome @default(UNKNOWN)
+  executionDetail  String?
+  effectsAppliedAt DateTime?
+  attempts         Int              @default(0)
+  lastCheckedAt    DateTime?
+  lastError        String?
+  idempotencyKey   String?          @unique
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([status])
+  @@index([entityType, entityId])
+}
+
+// --------------------------------------------------------- integrations
+model Integration {
+  id              String       @id @default(cuid())
+  orgId           String
+  kind            String // rest_telemetry | csv_import | webhook | manual_upload
+  name            String
+  config          Json // non-secret configuration
+  secretEncrypted String? // AES-256-GCM, key from APP_ENCRYPTION_KEY
+  enabled         Boolean      @default(true)
+  lastSyncAt      DateTime?
+  lastError       String?
+  createdAt       DateTime     @default(now())
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  deliveries      WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id            String      @id @default(cuid())
+  integrationId String
+  deliveryId    String
+  receivedAt    DateTime    @default(now())
+  status        String
+  integration   Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@unique([integrationId, deliveryId])
+}
+
+model IdempotencyRecord {
+  key        String   @id // orgId:route:client key
+  statusCode Int
+  response   Json
+  createdAt  DateTime @default(now())
+}
+
+// ---------------------------------------------------------------- audit
+enum AuditEventType {
+  ORG_CREATED
+  MEMBER_ADDED
+  SLA_CREATED
+  SLA_PROPOSED
+  SLA_ACCEPTED
+  SLA_CANCELLED
+  SHIPMENT_CREATED
+  TRIP_STARTED
+  EVIDENCE_ADDED
+  EVIDENCE_REGISTERED
+  DELIVERY_SUBMITTED
+  EVIDENCE_LOCKED
+  MEASUREMENT_RECORDED
+  ADJUDICATION_REQUESTED
+  ADJUDICATION_FINALIZED
+  SHIPMENT_FINALIZED
+  DISPUTE_OPENED
+  DISPUTE_RESOLUTION_PROPOSED
+  APPEAL_SUBMITTED
+  SETTLEMENT_COMPLETED
+  TRANSACTION_FAILED
+  INTEGRATION_CHANGED
+}
+
+// Append-only: UPDATE and DELETE are blocked by a database trigger (see migration).
+model AuditEvent {
+  id          String         @id @default(cuid())
+  orgId       String?
+  type        AuditEventType
+  actorUserId String?
+  actorWallet String?
+  entityType  String
+  entityId    String
+  reference   String?
+  txHash      String?
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+
+  @@index([entityType, entityId])
+  @@index([orgId, createdAt])
+}

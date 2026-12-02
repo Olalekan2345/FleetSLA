@@ -1,0 +1,30 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+src/generated/
+
+# local data: dev postgres cluster, evidence files, throwaway testnet keys
+.data/
+.venv/
+__pycache__/
+.pytest_cache/
+.gltest_cache/
+artifacts/
+
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+
+# raw media drops: third-party reference screenshot and the uncut screen recording
+# (the processed clip lives in public/landing/; see docs/LANDING.md)
+C30D8C23-2DCA-427B-B36F-90EA74142DCA.jpg
+EE93F178-DF51-470C-BFF4-59FE89EE06AC.mp4

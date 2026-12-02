@@ -1,0 +1,7 @@
+# Python tooling for the FleetSLA Intelligent Contract (pinned; verified 2026-11-30)
+genlayer-test==0.30.2
+genlayer-py==0.19.2
+# 0.11.1rc2 is a pre-release, but 0.11.0 cannot load v0.4 runner contracts
+# (see genlayerlabs/skills genvm-lint guidance). Install with: pip install --pre -r requirements.txt
+genvm-linter==0.11.1rc2
+pytest==9.2.0

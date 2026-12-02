@@ -1,0 +1,34 @@
+{
+  "network": "testnet-bradbury",
+  "networkName": "Genlayer Bradbury Testnet (public)",
+  "rpcUrl": "https://rpc.testnet-chain.genlayer.com",
+  "chainId": 4221,
+  "consensusMainContract": "0x0f4F0e05475723790E4a2ed0598370783C300926",
+  "explorer": "https://scan.testnet-chain.genlayer.com",
+  "contract": "FleetSLARegistry",
+  "contractSource": "contracts/fleet_sla.py",
+  "deployedArtifact": "contracts/build/fleet_sla.deploy.py",
+  "sourceSha256": "640798b848e7ef42e731d8cc431f93d19010bbf7ec2da52fb540937fc758baeb",
+  "contractAddress": "0xa37c2bFCF7Db8b0Ac2BA3B6C3B56dD2110836061",
+  "deploymentTransaction": "0x719107ac32b0b4bbdb53feb94e78c8db1a8d5a6ebc5be9fd30a84e3cab8722f2",
+  "deploymentTimestamp": "2026-12-01T12:07:49Z",
+  "deployer": "0x4e8a01be9823bf6e78d78ce8c5b9447c51df899c",
+  "consensusStatus": "ACCEPTED",
+  "consensusResult": "MAJORITY_AGREE",
+  "executionResult": "FINISHED_WITH_RETURN",
+  "feePaidApproxGEN": "0.0043",
+  "postDeployCheck": "Read calls (gen_call) are not served by the public chain RPC; a GenLayer node RPC for Bradbury was not reachable on 2026-12-01 (rpc-bradbury.genlayer.com does not resolve). Deployment success is evidenced by the consensus receipt above.",
+  "runner": {
+    "header": "# v0.4.0",
+    "dependency": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0",
+    "genvmRelease": "genvm-manager v0.6.0-rc14 (executor v0.4)"
+  },
+  "sdkVersions": {
+    "genlayerCli": "0.40.3",
+    "genlayerJs": "2.2.0",
+    "genlayerPy": "0.19.2",
+    "genlayerTest": "0.30.2",
+    "genvmLinter": "0.11.1rc2"
+  },
+  "notes": "Deployed with fees from `genlayer estimate-fees --json`. Bradbury's consensus contract rejects deploys larger than ~38.5 KB of code, so the deterministic build (docstrings/comments stripped, 1-space indent) is deployed; it passes the same 57 direct-mode tests as the source."
+}
