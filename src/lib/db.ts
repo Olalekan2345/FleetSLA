@@ -9,5 +9,19 @@ function createClient(): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }
 
-export const db: PrismaClient = globalForPrisma.__fleetslaPrisma ?? createClient();
-if (process.env.NODE_ENV !== "production") globalForPrisma.__fleetslaPrisma = db;
+function client(): PrismaClient {
+  if (!globalForPrisma.__fleetslaPrisma) globalForPrisma.__fleetslaPrisma = createClient();
+  return globalForPrisma.__fleetslaPrisma;
+}
+
+/**
+ * Lazily created on first use, so importing this module never requires a database
+ * (builds and pages that don't query, such as the public homepage, work without one).
+ */
+export const db: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const c = client();
+    const value = Reflect.get(c, prop, c);
+    return typeof value === "function" ? value.bind(c) : value;
+  },
+});
