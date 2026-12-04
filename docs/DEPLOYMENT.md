@@ -138,9 +138,17 @@ The production deployment is a Vercel project connected to the GitHub repository
 Neon Postgres from the Vercel Marketplace, which sets `DATABASE_URL` (pooled, used
 by the app) and `DATABASE_URL_UNPOOLED` (direct, used by migrations).
 
-Serverless limits: evidence uploads need `EVIDENCE_STORAGE=s3` (the local
-filesystem is refused on Vercel), and the `chain:sync` worker does not run there —
-transactions are still confirmed while a user's page polls `/api/tx/<hash>`.
+Evidence files: Vercel has no persistent disk, so production uses
+`EVIDENCE_STORAGE=database` — files are stored privately in the `EvidenceObject`
+table (content-addressed `<orgId>/<sha256>`, rows immutable by trigger) — with
+`EVIDENCE_MAX_BYTES=4194304`, because Vercel rejects request bodies above 4.5 MB.
+For large volumes use `EVIDENCE_STORAGE=s3` (section 6). Switching adapters does
+not move existing files: `db://` references are only readable while
+`EVIDENCE_STORAGE=database`, so copy them across before switching. The local
+filesystem adapter is refused on Vercel.
+
+The `chain:sync` worker does not run on Vercel; transactions are still confirmed
+while a user's page polls `/api/tx/<hash>`.
 
 ## 5. Database deployment
 

@@ -557,3 +557,19 @@ model AuditEvent {
   @@index([entityType, entityId])
   @@index([orgId, createdAt])
 }
+
+// ------------------------------------------------- evidence object store
+// Used when EVIDENCE_STORAGE=database (hosts without object storage, e.g. Vercel).
+// Content-addressed: key = "<orgId>/<sha256>". Rows are immutable — a trigger
+// blocks UPDATE (see migration evidence_object_store).
+model EvidenceObject {
+  key         String   @id
+  orgId       String
+  sha256      String
+  contentType String
+  sizeBytes   Int
+  bytes       Bytes
+  createdAt   DateTime @default(now())
+
+  @@index([orgId])
+}

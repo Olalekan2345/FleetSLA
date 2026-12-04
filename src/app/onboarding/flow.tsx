@@ -105,7 +105,7 @@ export function OnboardingFlow({ wallet, org, storage, network }: Props) {
         </p>
         <div className="mt-3">
           <Callout tone={storage.configured ? "ok" : "bad"} title={storage.provider}>
-            {storage.configured ? `Configured: ${storage.detail}` : `Not configured: ${storage.detail}. Set EVIDENCE_STORAGE and S3_* variables (see docs/DEPLOYMENT.md).`}
+            {storage.configured ? `Configured: ${storage.detail}` : `${storage.detail}. See docs/DEPLOYMENT.md.`}
           </Callout>
         </div>
       </Step>
