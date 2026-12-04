@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FileCheck2, FileText, Gavel, LayoutDashboard, LogOut, Plug, Scale, Settings, Truck } from "lucide-react";
 import { Logo } from "@/components/brand";
+import { TestFunds } from "@/components/test-funds";
 import { cn, shortHash } from "@/lib/utils";
 
 const NAV = [
@@ -56,6 +57,7 @@ export function Sidebar({ orgName, role, wallet, network, contractConfigured }: 
           <span className="truncate">{network}</span>
         </div>
         <div className="mt-1 font-mono text-navy-100/70">{shortHash(wallet, 6, 4)}</div>
+        <TestFunds />
         <button onClick={logout} className="mt-3 flex items-center gap-2 text-navy-100/70 hover:text-white">
           <LogOut className="h-3.5 w-3.5" /> Sign out
         </button>

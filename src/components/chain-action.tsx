@@ -109,7 +109,13 @@ export function ChainAction({ label, prepare, confirmText, variant, size, disabl
       await poll(txHash);
     } catch (e) {
       const msg = (e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? String(e);
-      setError(/rejected|denied/i.test(msg) ? "Transaction was rejected in your wallet." : msg);
+      setError(
+        /rejected|denied/i.test(msg)
+          ? "Transaction was rejected in your wallet."
+          : /insufficient funds|exceeds (the )?balance|not enough/i.test(msg)
+            ? "Not enough GEN on this network for the fee. Use “Get test GEN” in the sidebar, then try again."
+            : msg,
+      );
       setPhase("error");
     }
   }
