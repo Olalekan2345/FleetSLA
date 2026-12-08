@@ -22,7 +22,42 @@ const RPC = process.env.E2E_RPC_URL ?? "https://studio.genlayer.com/api";
 const CHAIN_ID = Number(process.env.E2E_CHAIN_ID ?? 61999);
 const SHOTS = path.resolve("docs/screenshots");
 const TX_TIMEOUT = Number(process.env.E2E_TX_TIMEOUT_MS ?? 12 * 60_000);
+/** When set, both browser contexts are video-recorded (1600×900) for the demo video. */
+const RECORD = process.env.E2E_RECORD_DIR ? path.resolve(process.env.E2E_RECORD_DIR) : null;
 mkdirSync(SHOTS, { recursive: true });
+
+/** Timeline marks (wall-clock ms) used to cut the demo video. */
+const marks: { who: "A" | "B"; name: string; t: number }[] = [];
+const pageStart: Record<string, number> = {};
+const who = (page: Page): "A" | "B" => ((page as unknown as { __who?: "A" | "B" }).__who ?? "A");
+function mark(page: Page, name: string) {
+  marks.push({ who: who(page), name, t: Date.now() });
+}
+
+/** Recording only: pause and scroll gently through the page so viewers can read it. */
+async function showcase(page: Page, holdMs = 1500) {
+  if (!RECORD) return;
+  await page.waitForTimeout(holdMs);
+  const h = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+  for (let y = 0; y < h; y += 60) {
+    await page.mouse.wheel(0, 60);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(holdMs);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+  await page.waitForTimeout(800);
+}
+
+/** Studio networks credit test GEN for fees via sim_fundAccount (no value; test only). */
+async function fundTestWallet(address: string) {
+  if (!/studio|localhost/.test(RPC)) return;
+  const res = await fetch(RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "sim_fundAccount", params: [address, Number(10n * 10n ** 18n)] }),
+  }).catch(() => null);
+  log("funded test wallet", address, res?.status ?? "failed");
+}
 
 const log = (...a: unknown[]) => console.log(`[e2e ${new Date().toISOString().slice(11, 19)}]`, ...a);
 
@@ -40,6 +75,11 @@ async function shot(page: Page, name: string) {
 async function chainAction(page: Page, label: string | RegExp, opts: { nth?: number } = {}) {
   const btn = page.getByRole("button", { name: label }).nth(opts.nth ?? 0);
   await btn.waitFor({ state: "visible", timeout: 60_000 });
+  if (RECORD) {
+    await btn.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1200);
+  }
+  mark(page, `tx-start:${String(label)}`);
   let failure: string | null = null;
   const done = new Promise<{ hash: string; phase: string }>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`Timed out waiting for "${String(label)}"`)), TX_TIMEOUT);
@@ -86,6 +126,8 @@ async function chainAction(page: Page, label: string | RegExp, opts: { nth?: num
   const r = await done;
   page.off("dialog", onDialog);
   log("✔", String(label), r.hash);
+  mark(page, `tx-done:${String(label)}`);
+  if (RECORD) await page.waitForTimeout(1500);
   txLog.push({ action: String(label), hash: r.hash, phase: r.phase });
   await page.waitForTimeout(1000);
   await page.reload();
@@ -152,20 +194,31 @@ async function main() {
   try {
     await waitForServer();
     const browser = await chromium.launch();
-    const shipperCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const carrierCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const viewport = RECORD ? { width: 1600, height: 900 } : { width: 1440, height: 900 };
+    const recordVideo = RECORD ? { dir: RECORD, size: viewport } : undefined;
+    const shipperCtx = await browser.newContext({ viewport, recordVideo });
+    const carrierCtx = await browser.newContext({ viewport, recordVideo });
     const shipperAcct = await installTestWallet(shipperCtx, { privateKey: generatePrivateKey(), rpcUrl: RPC, chainId: CHAIN_ID });
     const carrierAcct = await installTestWallet(carrierCtx, { privateKey: generatePrivateKey(), rpcUrl: RPC, chainId: CHAIN_ID });
     results.shipperWallet = shipperAcct.address;
     results.carrierWallet = carrierAcct.address;
+    await fundTestWallet(shipperAcct.address);
+    await fundTestWallet(carrierAcct.address);
     const A = await shipperCtx.newPage();
+    pageStart.A = Date.now();
     const B = await carrierCtx.newPage();
+    pageStart.B = Date.now();
+    (A as unknown as { __who: string }).__who = "A";
+    (B as unknown as { __who: string }).__who = "B";
     pages.push(A, B);
 
     // ---- Shipper: sign in, onboard, empty states
     await A.goto(`${BASE}/signin`);
     await shot(A, "01-signin");
+    mark(A, "signin");
+    await showcase(A, 1200);
     await signIn(A);
+    mark(A, "onboarding");
     await onboard(A, "E2E Test Shipper (fixture)", "SHIPPER", "02");
     await A.goto(`${BASE}/overview`);
     await shot(A, "03-overview-empty");
@@ -200,11 +253,15 @@ async function main() {
     await c2.getByLabel("Approval event").check();
     await c2.getByLabel("I approve this clause for adjudication").check();
     await shot(A, "05-sla-builder");
+    mark(A, "sla-builder");
+    await showcase(A, 1500);
     await A.getByRole("button", { name: "Save draft" }).click();
     await A.waitForURL(/\/slas\/sla-/, { timeout: 60_000 });
     const slaUrl = A.url().split("#")[0];
     results.slaId = slaUrl.split("/").pop();
     await shot(A, "06-sla-draft");
+    mark(A, "sla-draft");
+    await showcase(A, 1200);
 
     // ---- Shipper proposes on GenLayer
     await chainAction(A, "Propose to carrier");
@@ -217,9 +274,13 @@ async function main() {
     await B.goto(slaUrl);
     await B.getByRole("tab", { name: /Conditions/ }).click();
     await shot(B, "08-carrier-review-conditions");
+    mark(B, "carrier-review");
+    await showcase(B, 1500);
     await chainAction(B, "Accept these terms");
     await B.getByRole("tab", { name: "Contract" }).click();
     await shot(B, "09-sla-active-contract");
+    mark(B, "sla-active");
+    await showcase(B, 1200);
 
     // ---- Shipper creates shipment and records it on-chain
     await A.goto(`${BASE}/shipments/new?sla=${results.slaId}`);
@@ -267,12 +328,16 @@ async function main() {
     await chainAction(A, "Register on GenLayer", { nth: 0 });
     await openTab(A, shpUrl, /^Evidence/);
     await shot(A, "10-shipment-evidence");
+    mark(A, "evidence");
+    await showcase(A, 1500);
 
     // ---- Carrier submits delivery (after the telemetry window)
     await openTab(B, shpUrl, /^Delivery/);
     await chainAction(B, "Submit delivery");
     await openTab(B, shpUrl, /^Telemetry/);
     await shot(B, "11-shipment-telemetry");
+    mark(B, "telemetry");
+    await showcase(B, 1500);
 
     // ---- Both parties seal evidence
     await chainAction(B, "Seal my evidence");
@@ -282,38 +347,56 @@ async function main() {
     // ---- Deterministic evaluation (contract rule) and GenLayer adjudication
     await openTab(A, shpUrl, /^Conditions/);
     await shot(A, "12-conditions-preview");
+    mark(A, "conditions-preview");
+    await showcase(A, 1200);
     await chainAction(A, "Record measurement");
     await openTab(A, shpUrl, /^Conditions/);
     await chainAction(A, "Request adjudication");
     await openTab(A, shpUrl, /^Conditions/);
     await shot(A, "13-conditions-evaluated");
+    mark(A, "conditions-evaluated");
+    await showcase(A, 2000);
 
     // ---- Finalize
     await chainAction(A, "Finalize SLA result");
     await openTab(A, shpUrl, /^Settlement/);
     await shot(A, "14-settlement");
+    mark(A, "settlement");
+    await showcase(A, 1500);
 
     // ---- Adjudication showcase page
     await A.goto(`${BASE}/adjudications`);
     await A.locator("a[href^='/adjudications/']").first().click();
     await A.waitForURL(/adjudications\//);
     await shot(A, "15-adjudication-detail");
+    mark(A, "adjudication-detail");
+    await showcase(A, 2500);
     results.adjudicationUrl = A.url();
     results.decisionText = await A.locator("main").innerText();
 
     await A.goto(`${BASE}/overview`);
     await shot(A, "16-overview-populated");
+    mark(A, "overview");
+    await showcase(A, 1500);
     await openTab(A, shpUrl, /^Activity/);
     await shot(A, "17-audit-trail");
+    mark(A, "audit");
+    await showcase(A, 1500);
 
     results.transactions = txLog;
     results.finishedAt = new Date().toISOString();
     results.ok = true;
+    if (RECORD) {
+      results.video = { A: await A.video()?.path(), B: await B.video()?.path(), pageStart, marks };
+      await shipperCtx.close();
+      await carrierCtx.close();
+    }
     await browser.close();
   } catch (err) {
     results.ok = false;
     for (const [i, p] of pages.entries()) await p.screenshot({ path: path.resolve(`.data/e2e-failure-${i ? "carrier" : "shipper"}.png`), fullPage: true }).catch(() => undefined);
     results.transactions = txLog;
+    if (RECORD) results.video = { A: await pages[0]?.video()?.path().catch(() => null), B: await pages[1]?.video()?.path().catch(() => null), pageStart, marks };
     results.error = String((err as Error)?.stack ?? err);
     throw err;
   } finally {
